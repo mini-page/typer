@@ -964,6 +964,25 @@ func formatTimeAgo(t time.Time) string {
 	return t.Format("Jan _2")
 }
 
+func renderFormRow(label string, labelWidth int, labelColor lipgloss.Color, buttons ...string) string {
+	paddedLabel := lipgloss.NewStyle().
+		Foreground(labelColor).
+		Width(labelWidth).
+		Render(label)
+
+	var rowElements []string
+	rowElements = append(rowElements, paddedLabel, " ")
+
+	for i, btn := range buttons {
+		if i > 0 {
+			rowElements = append(rowElements, " ")
+		}
+		rowElements = append(rowElements, btn)
+	}
+
+	return lipgloss.JoinHorizontal(lipgloss.Center, rowElements...)
+}
+
 func (m Model) renderPanePractice() string {
 	t := GetTheme(m.settings.Theme)
 	var b strings.Builder
@@ -982,7 +1001,7 @@ func (m Model) renderPanePractice() string {
 	}
 
 	btnFocused := m.focusPane
-	b.WriteString(" " + m.renderButton("Start Run (Space)", btnFocused, false))
+	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Center, " ", m.renderButton("Start Run (Space)", btnFocused, false)) + "\n")
 	return b.String()
 }
 
@@ -995,39 +1014,35 @@ func (m Model) renderPaneNewTest() string {
 	rowFocused := func(r int) bool { return m.focusPane && m.newTestRow == r }
 
 	// Duration row
-	b.WriteString(" Duration: ")
-	b.WriteString(fmt.Sprintf("%s %s %s %s\n",
+	b.WriteString(renderFormRow("Duration:", 10, t.Fg,
 		m.renderButton("15s", rowFocused(0) && m.durIndex == 0, m.durIndex == 0),
 		m.renderButton("30s", rowFocused(0) && m.durIndex == 1, m.durIndex == 1),
 		m.renderButton("60s", rowFocused(0) && m.durIndex == 2, m.durIndex == 2),
 		m.renderButton("120s", rowFocused(0) && m.durIndex == 3, m.durIndex == 3),
-	))
+	) + "\n\n")
 
 	// Content row
-	b.WriteString(" Content:  ")
-	b.WriteString(fmt.Sprintf("%s %s %s\n",
+	b.WriteString(renderFormRow("Content:", 10, t.Fg,
 		m.renderButton("Words", rowFocused(1) && m.contentIndex == 0, m.contentIndex == 0),
 		m.renderButton("Quotes", rowFocused(1) && m.contentIndex == 1, m.contentIndex == 1),
 		m.renderButton("Markov", rowFocused(1) && m.contentIndex == 2, m.contentIndex == 2),
-	))
+	) + "\n\n")
 
 	// Difficulty row
-	b.WriteString(" Diff:     ")
-	b.WriteString(fmt.Sprintf("%s %s %s\n",
+	b.WriteString(renderFormRow("Diff:", 10, t.Fg,
 		m.renderButton("Easy", rowFocused(2) && m.diffIndex == 0, m.diffIndex == 0),
 		m.renderButton("Normal", rowFocused(2) && m.diffIndex == 1, m.diffIndex == 1),
 		m.renderButton("Hard", rowFocused(2) && m.diffIndex == 2, m.diffIndex == 2),
-	))
+	) + "\n\n")
 
 	// Source row
-	b.WriteString(" Source:   ")
-	b.WriteString(fmt.Sprintf("%s %s %s\n\n",
+	b.WriteString(renderFormRow("Source:", 10, t.Fg,
 		m.renderButton("Built-In", rowFocused(3) && m.sourceIndex == 0, m.sourceIndex == 0),
 		m.renderButton("API", rowFocused(3) && m.sourceIndex == 1, m.sourceIndex == 1),
 		m.renderButton("Custom", rowFocused(3) && m.sourceIndex == 2, m.sourceIndex == 2),
-	))
+	) + "\n\n")
 
-	b.WriteString("           " + m.renderButton("Start Custom Run", rowFocused(4), false))
+	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Center, "           ", m.renderButton("Start Custom Run", rowFocused(4), false)) + "\n")
 	return b.String()
 }
 
@@ -1039,13 +1054,16 @@ func (m Model) renderPaneStats() string {
 
 	// Period Selector Tabs
 	periods := []string{"Today", "Week", "Month", "All Time"}
-	var tabsStr []string
+	var tabsJoined []string
 	for i, per := range periods {
 		focused := m.focusPane && m.statsBtnCursor == -1 && m.statsPeriod == i
 		selected := m.statsPeriod == i
-		tabsStr = append(tabsStr, m.renderButton(per, focused, selected))
+		if i > 0 {
+			tabsJoined = append(tabsJoined, " ")
+		}
+		tabsJoined = append(tabsJoined, m.renderButton(per, focused, selected))
 	}
-	b.WriteString(" " + strings.Join(tabsStr, " ") + "\n\n")
+	b.WriteString(" " + lipgloss.JoinHorizontal(lipgloss.Top, tabsJoined...) + "\n\n")
 
 	// Load Data
 	summary := GetStatsForPeriod(m.history, periods[m.statsPeriod])
@@ -1064,7 +1082,11 @@ func (m Model) renderPaneStats() string {
 	}
 
 	focusedBtn := func(idx int) bool { return m.focusPane && m.statsBtnCursor == idx }
-	b.WriteString(" " + m.renderButton("Export CSV", focusedBtn(0), false) + " " + m.renderButton("Return", focusedBtn(1), false))
+	b.WriteString(" " + lipgloss.JoinHorizontal(lipgloss.Top,
+		m.renderButton("Export CSV", focusedBtn(0), false),
+		" ",
+		m.renderButton("Return", focusedBtn(1), false),
+	) + "\n")
 	return b.String()
 }
 
@@ -1077,46 +1099,41 @@ func (m Model) renderPaneSettings() string {
 	rowFocused := func(r int) bool { return m.focusPane && m.settingsRow == r }
 
 	// Theme
-	b.WriteString(" Theme:   ")
-	b.WriteString(fmt.Sprintf("%s %s %s %s %s\n",
+	b.WriteString(renderFormRow("Theme:", 10, t.Fg,
 		m.renderButton("Catppuccin", rowFocused(0) && m.settingsTheme == 0, m.settingsTheme == 0),
 		m.renderButton("Nord", rowFocused(0) && m.settingsTheme == 1, m.settingsTheme == 1),
 		m.renderButton("Dracula", rowFocused(0) && m.settingsTheme == 2, m.settingsTheme == 2),
 		m.renderButton("Matrix", rowFocused(0) && m.settingsTheme == 3, m.settingsTheme == 3),
 		m.renderButton("Light", rowFocused(0) && m.settingsTheme == 4, m.settingsTheme == 4),
-	))
+	) + "\n\n")
 
 	// Sounds
-	b.WriteString(" Sounds:  ")
-	b.WriteString(fmt.Sprintf("%s %s\n",
+	b.WriteString(renderFormRow("Sounds:", 10, t.Fg,
 		m.renderButton("ON", rowFocused(1) && m.settingsSounds, m.settingsSounds),
 		m.renderButton("OFF", rowFocused(1) && !m.settingsSounds, !m.settingsSounds),
-	))
+	) + "\n\n")
 
 	// Cursor
-	b.WriteString(" Cursor:  ")
-	b.WriteString(fmt.Sprintf("%s %s %s\n",
+	b.WriteString(renderFormRow("Cursor:", 10, t.Fg,
 		m.renderButton("Block", rowFocused(2) && m.settingsCursor == 0, m.settingsCursor == 0),
 		m.renderButton("Line", rowFocused(2) && m.settingsCursor == 1, m.settingsCursor == 1),
 		m.renderButton("Underline", rowFocused(2) && m.settingsCursor == 2, m.settingsCursor == 2),
-	))
+	) + "\n\n")
 
 	// Live WPM
-	b.WriteString(" LiveWPM: ")
-	b.WriteString(fmt.Sprintf("%s %s\n",
+	b.WriteString(renderFormRow("LiveWPM:", 10, t.Fg,
 		m.renderButton("ON", rowFocused(3) && m.settingsLiveWPM, m.settingsLiveWPM),
 		m.renderButton("OFF", rowFocused(3) && !m.settingsLiveWPM, !m.settingsLiveWPM),
-	))
+	) + "\n\n")
 
 	// Font Size
-	b.WriteString(" Font:    ")
-	b.WriteString(fmt.Sprintf("%s %s %s\n\n",
+	b.WriteString(renderFormRow("Font:", 10, t.Fg,
 		m.renderButton("Small", rowFocused(4) && m.settingsFontSize == 0, m.settingsFontSize == 0),
 		m.renderButton("Normal", rowFocused(4) && m.settingsFontSize == 1, m.settingsFontSize == 1),
 		m.renderButton("Large", rowFocused(4) && m.settingsFontSize == 2, m.settingsFontSize == 2),
-	))
+	) + "\n\n")
 
-	b.WriteString("          " + m.renderButton("Save Configurations", rowFocused(5), false))
+	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Center, "          ", m.renderButton("Save Configurations", rowFocused(5), false)) + "\n")
 	return b.String()
 }
 
@@ -1127,12 +1144,15 @@ func (m Model) renderPaneBrowser() string {
 	b.WriteString(lipgloss.NewStyle().Foreground(t.Accent).Bold(true).Render("BROWSE TEXT DATA") + "\n\n")
 
 	tabs := []string{"Quotes", "Programming", "Custom"}
-	var tabsStr []string
+	var tabsJoined []string
 	for i, tab := range tabs {
 		selected := m.browserTab == i
-		tabsStr = append(tabsStr, m.renderButton(tab, false, selected))
+		if i > 0 {
+			tabsJoined = append(tabsJoined, " ")
+		}
+		tabsJoined = append(tabsJoined, m.renderButton(tab, false, selected))
 	}
-	b.WriteString(" " + strings.Join(tabsStr, " ") + "\n\n")
+	b.WriteString(" " + lipgloss.JoinHorizontal(lipgloss.Top, tabsJoined...) + "\n\n")
 
 	if m.browserTab == 0 { // Quotes
 		for i, q := range quotes {
@@ -1232,11 +1252,15 @@ func (m Model) renderActiveTest(isPaused bool) string {
 		b.WriteString("                                                                            \n")
 		b.WriteString("                                 PAUSED                                     \n")
 		b.WriteString("                                                                            \n")
-		b.WriteString(fmt.Sprintf("             %s      %s      %s\n",
+		
+		buttonsRow := lipgloss.JoinHorizontal(lipgloss.Top,
 			m.renderButton("Resume Run", m.resultsCursor == 0, false),
+			"      ",
 			m.renderButton("Restart", m.resultsCursor == 1, false),
+			"      ",
 			m.renderButton("Quit Test", m.resultsCursor == 2, false),
-		))
+		)
+		b.WriteString(lipgloss.JoinHorizontal(lipgloss.Center, "             ", buttonsRow) + "\n")
 		b.WriteString("                                                                            \n")
 	} else {
 		// Active Typing Text layout
@@ -1352,13 +1376,17 @@ func (m Model) renderResults() string {
 
 	b.WriteString(lipgloss.NewStyle().Foreground(t.Muted).Render("────────────────────────────────────────────────────────────────────────────") + "\n\n")
 
-	// Buttons
-	b.WriteString(fmt.Sprintf("   %s    %s    %s    %s\n",
+	// Buttons joined horizontally
+	buttonsRow := lipgloss.JoinHorizontal(lipgloss.Top,
 		m.renderButton("Retry Run", m.resultsCursor == 0, false),
+		"    ",
 		m.renderButton("Next Text", m.resultsCursor == 1, false),
+		"    ",
 		m.renderButton("Error Diagnostics", m.resultsCursor == 2, false),
+		"    ",
 		m.renderButton("Quit Home", m.resultsCursor == 3, false),
-	))
+	)
+	b.WriteString("   " + buttonsRow + "\n")
 
 	panelContent := b.String()
 	return lipgloss.NewStyle().
@@ -1449,10 +1477,13 @@ func (m Model) renderAnalysis() string {
 
 	b.WriteString(lipgloss.NewStyle().Foreground(t.Muted).Render("────────────────────────────────────────────────────────────────────────────") + "\n\n")
 
-	b.WriteString(fmt.Sprintf("   %s    %s\n",
+	// Buttons joined horizontally
+	buttonsRow := lipgloss.JoinHorizontal(lipgloss.Top,
 		m.renderButton("Retry Run", m.resultsCursor == 0, false),
+		"    ",
 		m.renderButton("Quit Home", m.resultsCursor == 3, false),
-	))
+	)
+	b.WriteString("   " + buttonsRow + "\n")
 
 	panelContent := b.String()
 	return lipgloss.NewStyle().
