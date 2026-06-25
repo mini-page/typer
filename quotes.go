@@ -2,6 +2,7 @@ package main
 
 import (
 	"math/rand"
+	"strings"
 	"time"
 )
 
@@ -68,8 +69,73 @@ var programmingSnippets = []string{
 	"ch := make(chan string)\ngo func() {\n\tch <- \"done\"\n}()\nmsg := <-ch",
 }
 
+var markovChain map[string][]string
+
 func init() {
 	rand.Seed(time.Now().UnixNano())
+}
+
+func initMarkov() {
+	markovChain = make(map[string][]string)
+
+	// Feed words list transitions
+	for i := 0; i < len(words)-1; i++ {
+		w1 := words[i]
+		w2 := words[i+1]
+		markovChain[w1] = append(markovChain[w1], w2)
+	}
+
+	// Feed quotes transitions
+	for _, q := range quotes {
+		feedText(q.Text)
+	}
+}
+
+func feedText(text string) {
+	w := strings.Fields(strings.ToLower(text))
+	for i := 0; i < len(w)-1; i++ {
+		// remove common punctuation to keep chains clean
+		w1 := cleanWord(w[i])
+		w2 := cleanWord(w[i+1])
+		if w1 != "" && w2 != "" {
+			markovChain[w1] = append(markovChain[w1], w2)
+		}
+	}
+}
+
+func cleanWord(word string) string {
+	word = strings.Trim(word, ".,;:!?\"'()[]{}")
+	return word
+}
+
+func GenerateMarkovText(length int) string {
+	if len(markovChain) == 0 {
+		initMarkov()
+	}
+
+	keys := make([]string, 0, len(markovChain))
+	for k := range markovChain {
+		keys = append(keys, k)
+	}
+
+	if len(keys) == 0 {
+		return "This is fallback text if markov fails."
+	}
+
+	current := keys[rand.Intn(len(keys))]
+	result := []string{strings.Title(current)}
+
+	for i := 1; i < length; i++ {
+		choices := markovChain[current]
+		if len(choices) == 0 {
+			current = keys[rand.Intn(len(keys))]
+		} else {
+			current = choices[rand.Intn(len(choices))]
+		}
+		result = append(result, current)
+	}
+
+	return strings.Join(result, " ") + "."
 }
 
 func GetRandomQuote() Quote {
