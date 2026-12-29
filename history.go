@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"sort"
@@ -51,7 +50,7 @@ func LoadHistory() (*History, error) {
 		return &History{Sessions: []Session{}}, nil
 	}
 
-	data, err := ioutil.ReadFile(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return &History{}, err
 	}
@@ -82,7 +81,7 @@ func SaveSession(s Session) error {
 		return err
 	}
 
-	return ioutil.WriteFile(path, data, 0644)
+	return os.WriteFile(path, data, 0644)
 }
 
 type StatsSummary struct {
@@ -186,7 +185,7 @@ func ExportCSV(h *History, targetPath string) error {
 			s.Backspaces,
 		)
 	}
-	return ioutil.WriteFile(targetPath, []byte(content), 0644)
+	return os.WriteFile(targetPath, []byte(content), 0644)
 }
 
 type ConfigSettings struct {
@@ -229,7 +228,7 @@ func LoadSettings() ConfigSettings {
 		return DefaultSettings()
 	}
 
-	data, err := ioutil.ReadFile(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return DefaultSettings()
 	}
@@ -253,6 +252,6 @@ func SaveSettings(s ConfigSettings) error {
 		return err
 	}
 
-	return ioutil.WriteFile(path, data, 0644)
+	return os.WriteFile(path, data, 0644)
 }
 

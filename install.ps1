@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 # Detect architecture
 $arch = "amd64" # Standard windows x64
@@ -16,12 +16,22 @@ $targetPath = "$installDir\typer.exe"
 Write-Host "Installing typer TUI..." -ForegroundColor Cyan
 Write-Host "Downloading from: $downloadUrl" -ForegroundColor Gray
 
-# Download binary
+# Download binary or build from source
 try {
-    Invoke-RestMethod -Uri $downloadUrl -OutFile $targetPath
+    Invoke-RestMethod -Uri $downloadUrl -OutFile $targetPath -ErrorAction Stop
 } catch {
-    Write-Error "Failed to download typer. Please check your internet connection or repository releases."
-    Exit 1
+    Write-Host "Release binary not found; building from source..." -ForegroundColor Yellow
+    if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+        Write-Error "Go is required to build typer from source."
+        Exit 1
+    }
+    $tmp = Join-Path $env:TEMP "typer-build"
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    git clone --depth 1 https://github.com/mini-page/typer.git $tmp
+    Push-Location $tmp
+    go build -o $targetPath .
+    Pop-Location
+    Remove-Item $tmp -Recurse -Force
 }
 
 # Check if path is in environment
